@@ -386,3 +386,58 @@ def test_open_access_labor_wedge_falls_as_alpha_rises():
     gaps = [a**(-1 / (1 - a)) for a in (0.45, 0.5, 2 / 3, 0.85)]
     assert all(x > y for x, y in zip(gaps, gaps[1:]))
     assert gaps[2] == pytest.approx(3.375, rel=1e-9), "alpha=2/3 gives (2/3)^-3 = 3.375"
+
+
+# ---------------------------------------------------------------------------
+# Second-best vs. private no-enclosure crossing threshold theta_X
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("alp", [0.45, 2 / 3, 0.85])
+@pytest.mark.parametrize("mu,tau", [
+    (0.2, 0.0), (0.5, 0.0), (0.5, 0.25), (0.8, 0.0), (0.8, 0.6),
+])
+def test_theta_X_crosses_ln_ls0_mu_and_ln_ld0_when_mu_exceeds_tau(alp, mu, tau):
+    """Whenever mu > tau (and mu < 1), theta_X solves ln_ls0_mu == ln_ld0 (equivalently
+    (1 - mu) * Lambda_mu == 1 - tau) and flips the ordering of the two loci."""
+    tx = loci.theta_X(alp, mu, tau)
+    th_H = model.theta_H(alp, mu)
+    assert th_H < tx < np.inf
+
+    assert (1 - mu) * model.Lambda(tx, alp, mu) == pytest.approx(1 - tau, rel=1e-12)
+    assert loci.ln_ls0_mu(tx, alp=alp, mu=mu) == pytest.approx(
+        loci.ln_ld0(tx, alp=alp, tau=tau, mu=mu), rel=1e-12, abs=1e-12
+    )
+
+    # Below theta_X (above theta_H^mu): over-enclosure sliver (ls0 > ld0).
+    tl = 0.5 * (th_H + tx)
+    assert loci.ln_ls0_mu(tl, alp=alp, mu=mu) > loci.ln_ld0(tl, alp=alp, tau=tau, mu=mu)
+    # Above theta_X: under-enclosure at t_e = 0 (ls0 < ld0).
+    tr = tx + 0.15
+    assert loci.ln_ls0_mu(tr, alp=alp, mu=mu) < loci.ln_ld0(tr, alp=alp, tau=tau, mu=mu)
+
+
+def test_theta_X_reduces_at_tau_zero_and_moves_left_with_tau():
+    """At tau=0, theta_X^0 = theta_H^mu * (1 - mu)^(-(1 - alpha)); raising tau moves
+    theta_X monotonically left until it merges with theta_H^mu at tau = mu."""
+    alp, mu = 2 / 3, 0.6
+    th_H = model.theta_H(alp, mu)
+    assert loci.theta_X(alp, mu, 0.0) == pytest.approx(th_H * (1 - mu)**(-(1 - alp)), rel=1e-12)
+
+    vals = [loci.theta_X(alp, mu, t) for t in (0.0, 0.2, 0.4, 0.6)]
+    assert all(a > b for a, b in zip(vals, vals[1:]))
+    assert vals[-1] == pytest.approx(th_H)
+
+
+@pytest.mark.parametrize("alp", [0.45, 2 / 3, 0.85])
+def test_theta_X_boundary_cases(alp):
+    """Exact boundary values at mu=tau=0, interior mu=tau, mu=tau=1, and mu=1 with tau<1."""
+    assert loci.theta_X(alp, 0.0, 0.0) == pytest.approx(model.theta_H(alp, 0.0))
+    for mu in (0.25, 0.5, 0.85):
+        assert loci.theta_X(alp, mu, mu) == pytest.approx(model.theta_H(alp, mu))
+    assert loci.theta_X(alp, 1.0, 1.0) == pytest.approx(model.theta_H(alp, 1.0))
+
+    for tau in (0.0, 0.5, 0.99):
+        tx = loci.theta_X(alp, 1.0, tau)
+        assert np.isinf(tx) and tx > 0
+        th = np.array([1.05, 1.5, 3.0, 10.0])
+        assert np.all(loci.ln_ls0_mu(th, alp=alp, mu=1.0) > loci.ln_ld0(th, alp=alp, tau=tau, mu=1.0))

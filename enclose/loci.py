@@ -126,6 +126,41 @@ def theta_tau(alp=ALP, mu=0.0, tau=0.0):
     return tau**(1 - alp) * (A_mu / alp)**alp
 
 
+def theta_X(alp=ALP, mu=0.0, tau=0.0):
+    r"""Second-best vs. private no-enclosure crossing threshold $\theta_X(\alpha, \mu, \tau)$.
+
+    Setting `ln_ls0_mu` equal to `ln_ld0` (using $A_\mu = 1 - \mu(1-\alpha)$ and
+    $\Lambda_\mu^{1-\alpha} = \alpha\theta / A_\mu$) yields $(1-\mu)\Lambda_\mu = 1 - \tau$,
+    giving the closed-form threshold
+
+    $$\theta_X(\alpha, \mu, \tau) = \theta_H^\mu \left(\frac{1-\tau}{1-\mu}\right)^{1-\alpha}.$$
+
+    At $\tau = 0$ this reduces to $\theta_X^0 = \theta_H^\mu (1-\mu)^{-(1-\alpha)}$.
+    Whenever $\mu > \tau$, $\theta_X > \theta_H^\mu$ marks the exact crossing of the
+    second-best no-enclosure curve (`ln_ls0_mu`) and the private no-enclosure curve (`ln_ld0`),
+    separating the intermediate over-enclosure sliver $\theta \in (\theta_H^\mu, \theta_X)$
+    from under-enclosure at $t_e = 0$ for $\theta > \theta_X$. As $\tau$ rises, $\theta_X$
+    moves left until it merges with $\theta_H^\mu$ at $\tau = \mu$ (including
+    $\mu = \tau = 1$). When $\mu = 1$ and $\tau < 1$, the two curves never cross at finite
+    $\theta$ and this returns `np.inf`.
+    """
+    th_H = model.theta_H(alp, mu)
+    if np.ndim(alp) == 0 and np.ndim(mu) == 0 and np.ndim(tau) == 0:
+        if mu == tau:
+            return th_H
+        if mu == 1.0 and tau < 1.0:
+            return np.inf
+        return th_H * ((1.0 - tau) / (1.0 - mu)) ** (1.0 - alp)
+
+    alp_a, mu_a, tau_a = np.broadcast_arrays(alp, mu, tau)
+    th_H_a = np.asarray(th_H, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = th_H_a * ((1.0 - tau_a) / (1.0 - mu_a)) ** (1.0 - alp_a)
+    out = np.where((mu_a == 1.0) & (tau_a < 1.0), np.inf, out)
+    out = np.where(mu_a == tau_a, th_H_a, out)
+    return out
+
+
 def ln_gg(th, alp=ALP, c=C, tau=0.0, mu=0.0):
     r"""Global-games risk-dominance locus, appendix eq. (15) and its $(\mu,\tau)$
     extension (27a): $E[r_\mu^e - \tau r_\mu^c - c] = 0$ over $t_e \in [0,1]$.

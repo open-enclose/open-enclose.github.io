@@ -134,14 +134,28 @@ instead.
 - **Red** is the decentralized band. It moves with both sliders.
 - **Dashed blue** are the second-best loci — the constrained planner, who takes the
   decentralized labor allocation as given but chooses $t_e$. These move with $\mu$ **only**.
-- The dotted verticals are $\theta = 1$ and $\theta_H^\mu$. The second one moves with $\mu$:
+- The black dotted verticals are $\theta = 1$ and $\theta_H^\mu$. The second one moves with $\mu$:
   it is $1/\alpha - \mu(1-\alpha)/\alpha$, and it is also where the second-best objective
   switches from convex to concave.
+- When $\mu > \tau$, a dotted blue vertical marks $\theta_X$, where the dashed blue
+  second-best no-enclosure curve and solid red private no-enclosure curve intersect.
 
 Push $\mu$ and $\tau$ to 1 and the red band lands exactly on the black one. That coincidence is
 the paper's Key Result (§5.3) — the wedge closes only when commons governance and
 compensation are *both* complete. Neither alone suffices, which you can check by pushing one
 slider to 1 while leaving the other at 0.
+
+Whenever $\mu > \tau$, the blue second-best no-enclosure curve and the red private
+no-enclosure curve cross at
+
+$$\theta_X(\alpha, \mu, \tau) = \theta_H^\mu \left(\frac{1-\tau}{1-\mu}\right)^{1-\alpha}$$
+
+(labelled $\theta_X^0 = \theta_H^\mu (1-\mu)^{-(1-\alpha)}$ at $\tau = 0$). On the
+intermediate interval $\theta \in (\theta_H^\mu, \theta_X)$, the blue curve lies above the red
+one, creating an over-enclosure sliver where private enclosers begin enclosing at densities
+too low for the constrained planner. For $\theta > \theta_X$, the red curve lies above the blue
+one, giving under-enclosure at $t_e = 0$. As $\tau$ rises, $\theta_X$ moves left until it
+merges with $\theta_H^\mu$ at $\tau = \mu$.
 
 :::{note} What $\alpha$ does, and why it is not like the other two
 $\mu$ and $\tau$ are *institutions*: they move the decentralized loci across a fixed canvas.

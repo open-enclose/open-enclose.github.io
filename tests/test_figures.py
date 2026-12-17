@@ -148,13 +148,15 @@ def test_wedge_panel_second_best_curves_track_mu_and_ignore_tau():
     def blue(mu, tau):
         fig, ax = figures.wedge_panel(mu=mu, tau=tau)
         ys = [ln.get_ydata() for ln in ax.lines
-              if ln.get_color() == figures.COLOR_PLANNER_BLUE]
+              if ln.get_color() == figures.COLOR_PLANNER_BLUE
+              and ln.get_linestyle() == "--"]
         plt.close(fig)
         return np.concatenate(ys)
 
     base = blue(0.0, 0.0)
     assert np.allclose(base, blue(0.0, 1.0), equal_nan=True), "tau must not move them"
     assert not np.allclose(base, blue(0.6, 0.0), equal_nan=True), "mu must move them"
+    assert np.allclose(blue(0.6, 0.0), blue(0.6, 0.4), equal_nan=True), "tau must not move them at mu>0"
 
 
 def test_wedge_panel_closes_the_wedge_at_mu_tau_one():
@@ -301,17 +303,97 @@ def test_wedge_panel_curves_actually_move_with_alpha():
             f"loci identical at alpha={a} and {b}: alpha is being ignored"
 
 
+def _theta_X_lines(ax):
+    """Dotted blue theta_X threshold lines drawn by `wedge_panel`."""
+    return [ln for ln in ax.lines
+            if ln.get_color() == figures.COLOR_PLANNER_BLUE
+            and ln.get_linestyle() == ":"]
+
+
 def test_theta_labels_do_not_overprint_when_theta_H_approaches_one():
     """At high alpha or high mu, theta_H^mu falls toward 1 and the two x labels would print
-    on top of each other. Past a threshold only theta_H^mu is labelled -- it carries its
-    value, so it locates both lines."""
-    fig, ax = figures.wedge_panel(mu=0.9, tau=0.0, alp=0.9)
+    on top of each other. Past a threshold theta=1 is suppressed in favor of theta_H^mu --
+    which carries its value, so it locates both lines."""
+    fig, ax = figures.wedge_panel(mu=0.0, tau=0.0, alp=0.9)
     assert len(ax.get_xticks()) == 1, "labels should collapse to one when theta_H nears 1"
+    plt.close(fig)
+
+    fig, ax = figures.wedge_panel(mu=0.9, tau=0.0, alp=0.9)
+    xticks = ax.get_xticks()
+    assert not np.any(np.isclose(xticks, 1.0)), "theta=1 label should be suppressed when theta_H nears 1"
+    assert len(xticks) == 2, "theta_H^mu and well-separated theta_X^0 should both be labelled"
     plt.close(fig)
 
     fig, ax = figures.wedge_panel(mu=0.0, tau=0.0, alp=0.5)
     assert len(ax.get_xticks()) == 2, "well-separated thresholds should both be labelled"
     plt.close(fig)
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(mu=0.0, tau=0.0),
+    dict(mu=0.02, tau=0.0),
+    dict(mu=0.50, tau=0.0),
+    dict(mu=1.0, tau=0.0),
+    dict(mu=0.3, tau=0.7),
+    dict(mu=0.50, tau=0.0, second_best=False),
+    dict(mu=0.50, tau=0.0, show_theta_X=False),
+])
+def test_wedge_panel_theta_X_smoke(kwargs):
+    """wedge_panel builds cleanly across mu=0, 0.02, 0.50, 1.0, tau>mu, and second_best=False."""
+    fig, ax = figures.wedge_panel(**kwargs)
+    assert fig is not None and ax is not None
+    plt.close(fig)
+
+
+def test_wedge_panel_theta_X_line_and_label_behavior():
+    """theta_X is drawn whenever second_best & show_theta_X & th_H < th_X < xhi, shifts left
+    as tau rises, and suppresses overprinted tick text within 0.10*(xhi-xlo) of theta_H^mu."""
+    from enclose import loci
+
+    # Active at tau=0: drawn and labelled with theta_X^0
+    fig, ax = figures.wedge_panel(mu=0.50, tau=0.0)
+    lines = _theta_X_lines(ax)
+    assert len(lines) == 1
+    x0 = lines[0].get_xdata()[0]
+    assert x0 == pytest.approx(loci.theta_X(loci.ALP, 0.50, 0.0))
+    labels = [t.get_text() for t in ax.get_xticklabels()]
+    assert len(ax.get_xticks()) == 3
+    assert any(r"\theta_X^0=" in lab for lab in labels)
+    plt.close(fig)
+
+    # Positive tau (< mu): shifts left and drops the ^0 superscript
+    fig, ax = figures.wedge_panel(mu=0.50, tau=0.20)
+    lines = _theta_X_lines(ax)
+    assert len(lines) == 1
+    x_pos = lines[0].get_xdata()[0]
+    assert x_pos == pytest.approx(loci.theta_X(loci.ALP, 0.50, 0.20))
+    assert x_pos < x0
+    labels = [t.get_text() for t in ax.get_xticklabels()]
+    assert any(r"\theta_X=" in lab for lab in labels)
+    assert not any(r"\theta_X^0=" in lab for lab in labels)
+    plt.close(fig)
+
+    # Near-collision (mu=0.02, tau=0.0): vertical line drawn, tick text suppressed
+    fig, ax = figures.wedge_panel(mu=0.02, tau=0.0)
+    assert len(_theta_X_lines(ax)) == 1
+    labels = [t.get_text() for t in ax.get_xticklabels()]
+    assert len(ax.get_xticks()) == 2
+    assert not any("theta_X" in lab for lab in labels)
+    plt.close(fig)
+
+    # Omitted cases: mu=0, mu=1 (theta_X=inf), tau>mu, second_best=False, show_theta_X=False
+    for kw in (
+        dict(mu=0.0, tau=0.0),
+        dict(mu=1.0, tau=0.0),
+        dict(mu=0.3, tau=0.7),
+        dict(mu=0.50, tau=0.0, second_best=False),
+        dict(mu=0.50, tau=0.0, show_theta_X=False),
+    ):
+        fig, ax = figures.wedge_panel(**kw)
+        assert _theta_X_lines(ax) == [], f"unexpected theta_X line for {kw}"
+        labels = [t.get_text() for t in ax.get_xticklabels()]
+        assert not any("theta_X" in lab for lab in labels), f"unexpected theta_X label for {kw}"
+        plt.close(fig)
 
 
 # ---------------------------------------------------------------------------

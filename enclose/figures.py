@@ -499,7 +499,8 @@ def _wedge_window(alp):
     return (_WEDGE_XLIM[0], xhi), (lo_a - pad_lo, hi_a + pad_hi)
 
 
-def wedge_panel(mu=0.0, tau=0.0, alp=ALP, ax=None, second_best=True, figsize=(7.5, 6)):
+def wedge_panel(mu=0.0, tau=0.0, alp=ALP, ax=None, second_best=True, figsize=(7.5, 6),
+                show_theta_X=True):
     r"""One panel of `combined_4x4`, for *any* $(\mu, \tau)$ rather than the four corners.
 
     `combined_4x4` hard-codes $(\mu,\tau) \in \{0,1\}^2$ across four axes. This draws the
@@ -526,6 +527,12 @@ def wedge_panel(mu=0.0, tau=0.0, alp=ALP, ax=None, second_best=True, figsize=(7.
     move: eq. (19) and eq. (20) generalize, while eq. (18) is $\mu$-invariant because it
     compares $t_e=0$ with $t_e=1$ and governance bites only in between. `second_best=False`
     drops them.
+
+    **The crossing threshold $\theta_X(\alpha, \mu, \tau)$** marks where the blue
+    second-best no-enclosure locus meets the red private no-enclosure locus whenever $\mu > \tau$
+    and $\theta_X$ lies inside the visible window ($\theta_H^\mu < \theta_X < x_{hi}$). When
+    `second_best=True` and `show_theta_X=True`, it is drawn as a dotted blue vertical line
+    and labelled on the x-axis unless it sits within $0.10(x_{hi}-x_{lo})$ of $\theta_H^\mu$.
     """
     # Matches the other single-panel figures, which is what the site's default body column
     # fits. `figsize` is exposed for anyone rendering this somewhere wider; ignored when
@@ -611,6 +618,12 @@ def wedge_panel(mu=0.0, tau=0.0, alp=ALP, ax=None, second_best=True, figsize=(7.
             ax.plot(the_1, curve, linestyle=LINESTYLE_SELECTION,
                     color=COLOR_PLANNER_BLUE, linewidth=2)
 
+    th_X = loci.theta_X(alp, mu, tau)
+    draw_theta_X = bool(second_best and show_theta_X and np.isfinite(th_X) and (th_H < th_X < xhi))
+    if draw_theta_X:
+        ax.axvline(th_X, ymax=0.95, linestyle=LINESTYLE_THRESHOLD,
+                   color=COLOR_PLANNER_BLUE, linewidth=1.5, alpha=0.85)
+
     ax.axvline(1, ymax=0.95, linestyle=LINESTYLE_THRESHOLD, color="black")
     ax.axvline(th_H, ymax=0.95, linestyle=LINESTYLE_THRESHOLD, color="black")
 
@@ -620,19 +633,26 @@ def wedge_panel(mu=0.0, tau=0.0, alp=ALP, ax=None, second_best=True, figsize=(7.
     ax.set_title(rf"$\mu={mu:.2f}$,  $\tau={tau:.2f}$,  $\alpha={alp:.2f}$", fontsize=15)
     common_labels(ax, fontsize=12)
     style_axes(ax)
-    # After style_axes, which clears all ticks. Naming the two verticals on the axis is the
-    # cheapest way to say what they are; theta_H^mu carries its value because it moves with
-    # the mu slider, while theta=1 never does.
-    # High alpha (or high mu) pushes theta_H^mu down toward 1, and the two labels overlap
-    # into unreadable overprinted text -- visible at alpha=0.85, where theta_H^mu = 1.12.
-    # Past that point only theta_H^mu is labelled: it carries its value, so it says where
-    # both lines are, and the theta=1 vertical is still drawn.
-    if (th_H - 1.0) < 0.10 * (xhi - xlo):
-        ax.set_xticks([th_H])
-        ax.set_xticklabels([rf"$\theta_H^\mu={th_H:.2f}$"], fontsize=11)
-    else:
-        ax.set_xticks([1.0, th_H])
-        ax.set_xticklabels([r"$\theta=1$", rf"$\theta_H^\mu={th_H:.2f}$"], fontsize=11)
+    # After style_axes, which clears all ticks. Naming the verticals on the axis is the
+    # cheapest way to say what they are; theta_H^mu and theta_X carry their values because they
+    # move with the sliders, while theta=1 never does.
+    # High alpha (or high mu) pushes theta_H^mu down toward 1, and small (mu - tau) places
+    # theta_X close to theta_H^mu; the 0.10*(xhi - xlo) guard suppresses overprinted tick text
+    # while still drawing the vertical threshold lines.
+    min_sep = 0.10 * (xhi - xlo)
+    xticks = []
+    xticklabels = []
+    if (th_H - 1.0) >= min_sep:
+        xticks.append(1.0)
+        xticklabels.append(r"$\theta=1$")
+    xticks.append(th_H)
+    xticklabels.append(rf"$\theta_H^\mu={th_H:.2f}$")
+    if draw_theta_X and (th_X - th_H) >= min_sep:
+        xticks.append(th_X)
+        x_sym = r"\theta_X^0" if tau == 0 else r"\theta_X"
+        xticklabels.append(rf"${x_sym}={th_X:.2f}$")
+    ax.set_xticks(xticks)
+    ax.set_xticklabels(xticklabels, fontsize=11)
     ax.tick_params(axis="x", length=4, pad=2)
 
     if gg_note is not None:
